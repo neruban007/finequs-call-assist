@@ -13,9 +13,15 @@
       "Effect": "Allow",
       "Action": [
         "cloudformation:CreateStack",
-        "cloudformation:DescribeStacks"
+        "cloudformation:DescribeStacks",
+        "cloudformation:DescribeStackEvents"
       ],
       "Resource": "arn:aws:cloudformation:ap-south-1:ACCOUNT_ID:stack/finequs-call-assist/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "cloudformation:CreateChangeSet",
+      "Resource": "arn:aws:cloudformation:ap-south-1:aws:transform/Serverless-2016-10-31"
     },
     {
       "Effect": "Allow",

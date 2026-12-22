@@ -161,6 +161,6 @@ The dashboard loads a single ranked list with all views, retains backend order a
 | A11 | Authorized AWS deployment works over HTTPS on one Function URL, including UI, API access control and persistent call updates | 5 |
 | A12 | Setup, architecture diagram, ranking, limitations, tests and accurate AI assistance disclosure are documented | 6 |
 
-## 10. Implementation decisions pending
+## 10. Verified assessment deployment
 
-Account-specific Gemini availability, AWS region, resource names and live deployment verification remain for later phases.
+The `finequs-call-assist` stack in `ap-south-1` uses `gemini-3.1-flash-lite` in real mode. See [README.md](README.md) for deployment, [template.yaml](template.yaml) for resource definitions and [PLAN.md](PLAN.md) for dated verification evidence.

@@ -1,5 +1,6 @@
 """First deployment only. Run from the repository root after AWS approval."""
 import argparse
+import base64
 import getpass
 import hashlib
 import re
@@ -39,10 +40,17 @@ def deploy(args):
     body = Path("template.yaml").read_text(encoding="utf-8")
     if body.count("CodeUri: .aws-sam/release.zip") != 1:
         raise SystemExit("Unexpected template CodeUri")
+    digest = hashlib.sha256(ARCHIVE.read_bytes())
+    key = f"{STACK}/{digest.hexdigest()}.zip"
+    s3 = boto3.client("s3")
+    if args.reuse_upload:
+        metadata = s3.head_object(Bucket=args.bucket, Key=key, ChecksumMode="ENABLED")
+        if metadata.get("ChecksumSHA256") != base64.b64encode(digest.digest()).decode():
+            raise SystemExit("S3 release checksum mismatch. Deployment stopped.")
     params = parameters(args.mode, args.model)
-    key = f"{STACK}/{hashlib.sha256(ARCHIVE.read_bytes()).hexdigest()}.zip"
-    with ARCHIVE.open("rb") as stream:
-        boto3.client("s3").put_object(Bucket=args.bucket, Key=key, Body=stream)
+    if not args.reuse_upload:
+        with ARCHIVE.open("rb") as stream:
+            s3.put_object(Bucket=args.bucket, Key=key, Body=stream, ChecksumAlgorithm="SHA256")
     body = body.replace("CodeUri: .aws-sam/release.zip", f"CodeUri: s3://{args.bucket}/{key}")
     cfn = boto3.client("cloudformation")
     cfn.create_stack(StackName=STACK, TemplateBody=body, Parameters=params,
@@ -66,6 +74,7 @@ if __name__ == "__main__":
     operation.add_argument("--bucket", help="Existing private artifact bucket in ap-south-1")
     operation.add_argument("--seed-only", action="store_true", help="Resume after stack creation")
     parser.add_argument("--mode", choices=["mock", "real"], default="mock")
+    parser.add_argument("--reuse-upload", action="store_true", help="Verify and reuse an uploaded release ZIP")
     parser.add_argument("--model", default="gemini-3.6-flash")
     args = parser.parse_args()
     boto3.setup_default_session(profile_name=PROFILE, region_name=REGION)

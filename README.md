@@ -1,157 +1,164 @@
 # Finequs Call Assist
 
-A single-screen smart call queue for one telecaller managing fictional loan leads. Finequs Call Assist prioritizes due callbacks and interested leads, preserves call notes and history, and keeps opted-out and not-interested customers out of actionable queues.
+[Live demo](https://svzhzdt7dj4rhgwtic5cc5vcbm0yycve.lambda-url.ap-south-1.on.aws/) | [GitHub](https://github.com/neruban007/finequs-call-assist) | [Verification log](PLAN.md) | [API and specification](SPEC.md)
 
-The telecaller can record answered, no answer, callback and not interested outcomes, manually edit the summary, interest, next action and follow-up, and use **Save & Next Lead** to continue working through the queue.
+A single-screen loan lead queue for one telecaller. Missed callbacks and scattered notes make it hard to decide who to call next. Call Assist puts overdue commitments first, explains each priority and keeps the last conversation beside the call form.
 
-## Project status
+**All 32 leads and their histories are synthetic.** Use the privately supplied PIN and fictional notes only. The shared demo saves changes. A new login replaces the previous session. No calls are placed and no lending decisions are made.
 
-Phase 3 includes reviewable call suggestions, manual fallback, fresh-session recovery and a persisted light/dark preference. Live Gemini account access remains unverified.
+## Try the workflow
 
-## Technology and architecture
+1. Open **Lead queue**. Check the ranking reason, masked number, loan amount, source and previous interactions. Search or filter without changing priority order.
+2. Compare **Upcoming** with **Excluded**. Future callbacks wait for their scheduled time. Declined and opted-out contacts are read-only.
+3. Choose Answered, No answer, Call back or Not interested. Try the note *Interested in a personal loan. Requested a callback tomorrow at 10 AM.* A callback needs a future time.
+4. Optionally select **Generate AI Suggestion**. Review, edit and accept the proposal or discard it. Original notes stay separate.
+5. **Save & Next Lead** records the interaction, refreshes the queue and daily counts, and selects the highest-ranked remaining actionable lead. Reopen the lead to check its history.
 
-- React, Vite, TypeScript, Tailwind CSS, shadcn/ui and Lucide React.
-- Python 3.12, FastAPI and Pydantic with separate domain and storage layers.
-- DynamoDB via Boto3 in AWS and persistent SQLite for local development without AWS credentials.
-- Google Gemini API for human-reviewed, optional structured suggestions.
-- AWS SAM, Lambda, Mangum and a single HTTPS Lambda Function URL serving both the React build and API.
-- Server-side PIN and signed session cookie, Pytest, ESLint, CodeRabbit CLI and Git.
+## How priority works
 
-The detailed architecture diagram and deployment topology will be added in Phase 6.
+[The ranking function](backend/domain.py) uses the same UTC instant for every row. It excludes opt-outs and declined leads first because a refusal must override any sales signal. The API also rejects new calls on these leads. Future follow-ups stay outside the immediate queue.
 
-## Setup and local development
+| Order | Eligible leads |
+| --- | --- |
+| 1 | Overdue callbacks, earliest due first |
+| 2 | Callbacks due exactly now |
+| 3-5 | High interest, then medium interest, then new leads |
+| 6 | Remaining leads, including low or unknown interest |
 
-From the project root in Windows PowerShell, use Python 3.12 and Node.js with npm (verified on Node 26.15.1 and npm 11.21.3). Run once on a fresh checkout.
+An unscheduled contact in the last four hours moves to the last group to avoid immediate repeats. It stays eligible if the queue is short. Ties use due time, oldest contact (never contacted first), then lead ID. Loan size, identity and Gemini output never directly determine rank. Times are stored in UTC. Dates, callback entry and daily KPIs use IST. Due today excludes already overdue callbacks.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt
+## Architecture
+
+```mermaid
+flowchart LR
+  Browser["React dashboard"] -->|HTTPS| URL["Lambda Function URL"]
+  URL --> App["Python 3.12 Lambda / Mangum / FastAPI"]
+  App --> UI["Vite assets in Lambda ZIP"]
+  App --> Logic["Auth, ranking and call service"]
+  Logic --> Leads[("DynamoDB leads")]
+  Logic --> Calls[("DynamoDB call logs")]
+  App -->|Optional analysis| AI["Google Gemini"]
+  App --> Logs["CloudWatch Logs"]
 ```
 
-From the repository root in Windows PowerShell, start FastAPI in terminal 1.
+React, TypeScript, Tailwind CSS, shadcn/ui and Lucide keep the queue and editor on one screen. One HTTPS origin simplifies cookie and origin checks. FastAPI and Pydantic validate requests and suggestions. Mangum runs the same app in Lambda. Boto3 uses two on-demand DynamoDB tables for persistence across invocations. SQLite implements the same storage contract for offline development. AWS SAM defines the deployment in [template.yaml](template.yaml).
+
+### From rough notes to saved history
+
+```mermaid
+flowchart TD
+  D["Outcome and rough notes"] --> M["Manual form"]
+  D -->|Generate| G["Server redaction and Gemini request"]
+  G -->|Valid structured response| P["Editable preview"]
+  G -->|Error or timeout| M
+  P -->|Accept reviewed values| M
+  P -->|Discard| M
+  M -->|Save with operation ID and version| C{"Eligible and current?"}
+  C -->|Yes| T["Atomically append log and update lead"]
+  T --> R["Refresh queue, KPIs and history"]
+  C -->|Conflict| F["Preserve draft and resolve conflict"]
+```
+
+- **AI boundaries.** The deployed model is `gemini-3.1-flash-lite`. The backend sends the outcome, minimized notes and current IST time. [The prompt](backend/ai.py) treats notes as data and forbids credit decisions. Pydantic checks a one-line summary, hot/warm/cold/unknown interest, next action and nullable follow-up. A date and specific time must be supported by the notes. Vague requests like *call later* leave the schedule empty.
+- **Human control.** A valid schema cannot prove the summary is true. Analysis never writes to storage. A user must accept suggestions and save the call. The provider gets one attempt with a 10-second HTTP timeout. A failure leaves manual fields and notes available. Real mode never silently switches to mock.
+- **Consistency.** [The API](backend/api.py) checks retries before version conflicts. Repeating the same operation ID and payload for a lead returns the original result. Conflicting reuse or a stale version returns 409. [Storage](backend/storage.py) pairs a versioned lead write with an immutable log in one SQLite transaction or DynamoDB TransactWriteItems request. A failed request keeps the in-memory draft. Refreshing the page can lose unsaved work.
+- **Security.** [Server-side PIN verification](backend/auth.py) uses constant-time digest comparison. Signed sessions expire after eight hours. Deployed cookies are Secure, HttpOnly and SameSite=Lax. Every POST checks Origin against the Lambda event domain or the configured local origin. Data endpoints require authentication. The public URL serves the login screen. Persistent throttling limits failures to five per address and 30 globally per 15 minutes.
+
+## Run locally on Windows
+
+Use PowerShell, Python 3.12 x64 and Node.js with npm (tested with Node 26.15.1). From a parent directory, clone and install once. If already in the repository root, skip the first two commands.
+
+```powershell
+git clone https://github.com/neruban007/finequs-call-assist.git
+Set-Location finequs-call-assist
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt
+npm.cmd --prefix frontend ci
+```
+
+**Terminal 1** starts FastAPI. Choose a local PIN. This path needs no AWS or Google account.
 
 ```powershell
 $env:APP_ORIGIN = 'http://127.0.0.1:5173'
-$env:STORAGE = 'sqlite'
-$env:AI_MODE = 'mock'
 $env:APP_PIN = [System.Net.NetworkCredential]::new('', (Read-Host 'Local PIN' -AsSecureString)).Password
 $env:SESSION_SECRET = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"
+$env:STORAGE = 'sqlite'
+$env:AI_MODE = 'mock'
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers
 ```
 
-In terminal 2 from the same root, install locked dependencies on first use and start Vite.
+**Terminal 2** starts the dashboard from the same root.
 
 ```powershell
-npm.cmd --prefix frontend ci
 npm.cmd --prefix frontend run dev
 ```
 
-Open http://127.0.0.1:5173 and enter the PIN from terminal 1. Vite forwards relative API requests to port 8000 and preserves the configured Origin.
+Open http://127.0.0.1:5173. Vite proxies `/api` to port 8000. SQLite seeds missing records on startup and keeps history across restarts. Generating a new signing secret expires previous sessions.
 
-The generated signing secret expires existing sessions on restart. SQLite seeds 32 synthetic leads into `.local/finequs.sqlite3` and preserves saved interactions. Unsaved drafts stay in memory during reauthentication. Reloading or closing the tab discards them after any browser warning.
+### Configuration
 
-For a single-origin local production preview, run `npm.cmd --prefix frontend run build`, set `$env:APP_ORIGIN = 'http://127.0.0.1:8000'` in terminal 1 and restart Uvicorn with the same command. Open http://127.0.0.1:8000. FastAPI serves the built assets and API. The template `.env.example` defaults to this origin.
-
-Every POST requires the configured Origin. Use the session cookie for protected routes. See [SPEC.md](SPEC.md) for payloads. DynamoDB mode requires pre-existing tables named by `LEADS_TABLE` and `CALL_LOGS_TABLE` and explicit seeding through `backend.seed.seed`. Deployment configuration follows in Phase 5.
-
-## Gemini and local mock mode
-
-The startup commands use explicit **mock** mode. It labels the preview, uses simple local rules and makes no Google requests. For real mode, first install the updated Python requirements, then set these variables in terminal 1 before starting or restarting Uvicorn. Use a structured-output model enabled for your account. The example uses [Gemini 3.6 Flash](https://ai.google.dev/gemini-api/docs/models/gemini-3.6-flash).
+Use backend environment variables or copy [.env.example](.env.example) to an ignored `.env`. Never put secrets in Vite variables. The local commands explicitly choose a labeled mock preview. For real suggestions set these before starting Uvicorn in terminal 1.
 
 ```powershell
 $env:AI_MODE = 'real'
-$env:GEMINI_MODEL = 'gemini-3.6-flash'
-$env:GEMINI_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'Gemini API key' -AsSecureString)).Password
+$env:GEMINI_MODEL = 'gemini-3.1-flash-lite'
+$env:GEMINI_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'Gemini key' -AsSecureString)).Password
 ```
 
-The backend defaults to real mode. A missing key leaves manual logging available. Keep credentials in backend environment variables or the ignored root `.env` file. Only the theme preference goes into browser local storage.
-
-Select an outcome, enter fictional notes and click **Generate AI Suggestion**. Edit the preview, then accept to copy it into the call form or discard to keep your existing fields. Confirm any opt-out checkbox before saving. Saving ignores unaccepted suggestions and preserves original notes.
-
-Authenticated `POST /api/ai/analyze` accepts `outcome` and `rough_notes`. The backend supplies current IST time, strips known fictional names and common contact/amount patterns and sends no lead record. Free-text redaction is best effort. The Google Gen AI SDK requests structured JSON and Pydantic validates the result. The response includes `mode`, nullable one-line `summary`, `interest_level`, nullable `next_action` and nullable UTC `follow_up_at`. Hot, warm and cold map to high, medium and low. Unknown stays unknown.
-
-| Prompt example | Expected review |
+| Variable | Value or purpose |
 | --- | --- |
-| Interested in a personal loan, call tomorrow at 10 AM | Hot, callback at 10 AM IST tomorrow |
-| Wants more information and is undecided | Warm, provide information, no date |
-| No answer | Unknown, no invented intent |
-| Declined and requested no further calls | Cold, do not contact, no date |
-| Call later | Callback action with no time |
+| `APP_PIN` | Private PIN. The deployment helper requires 6-128 digits. |
+| `SESSION_SECRET` | Independently generated random secret, at least 32 characters |
+| `APP_ORIGIN` | Exact local browser origin without trailing slash. Lambda derives its domain from the request event. |
+| `STORAGE`, `SQLITE_PATH` | `sqlite` and `.local/finequs.sqlite3` locally. Lambda requires `dynamodb`. |
+| `LEADS_TABLE`, `CALL_LOGS_TABLE` | Stack-provided DynamoDB table names |
+| `AI_MODE`, `GEMINI_MODEL`, `GEMINI_API_KEY` | `mock` or `real`, selected model ID and private server key for real generation |
 
-Automatic timing requires today, tomorrow or an ISO date plus a specific AM/PM or 24-hour time. Other schedules can be entered manually. The provider gets one attempt with a 10-second HTTP timeout. Missing credentials, invalid models, quota, transport and invalid output errors allow retry and manual saving. Real mode never switches to mock.
-
-To reproduce failure locally, set `$env:AI_MODE = 'real'` and `$env:GEMINI_API_KEY = ' '` in terminal 1 and restart Uvicorn. The whitespace key is rejected locally even with a dotenv file. Generate with synthetic notes, verify the missing-key error, then save manually and check history. The browser test also exercises this path with an isolated database.
-
-## Queue ranking
-
-Due and overdue callbacks come first, followed by high and medium interest leads, new leads and remaining eligible leads. Unscheduled leads contacted within four hours rank last and remain eligible. Future callbacks, opted-out contacts and not-interested leads are excluded from the actionable queue. Stable timestamp and ID tie-breakers make ranking deterministic. See `SPEC.md` for exact rules and IST date handling.
-
-## Testing and security
-
-Run from the repository root.
+### Verification
 
 ```powershell
 New-Item -ItemType Directory -Force .local | Out-Null
 $testDir = Join-Path .local ([guid]::NewGuid().ToString())
 .\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider --basetemp=$testDir
-npm.cmd --prefix frontend run typecheck
 npm.cmd --prefix frontend run lint
 npm.cmd --prefix frontend run build
 node frontend/tests/workflow.cjs
-node frontend/tests/workflow.cjs --dev
 ```
 
-Phase 4 passed 37 backend tests, TypeScript, ESLint and the production build. Both Edge workflows passed using Playwright Core with installed Microsoft Edge and disposable SQLite data on ports 18031/18032. They simulate a failed first lead fetch, test fresh login without a reload, verify clean and edited drafts, review and discard suggestions, exercise manual fallback and check call history and counts immediately after saves. The UI uses one ranked snapshot, verifies login, ignores stale responses and refreshes explicitly after a confirmed write. Live Google API access remains unverified. See [PLAN.md](PLAN.md) for results.
+Build includes TypeScript checking. The browser test needs Microsoft Edge and uses isolated SQLite data on port 18031. It exercises mock AI and real mode with a missing key. For a single-origin preview after building, set `APP_ORIGIN` to `http://127.0.0.1:8000` and restart Uvicorn. To test manual fallback locally, use real mode with `$env:GEMINI_API_KEY = ' '`, restart, generate a suggestion, then save manually.
 
-## Deployment
+## Requirements and evidence
 
-### Build locally on Windows
+| Evaluation area | Implementation and evidence | Boundary |
+| --- | --- | --- |
+| Reliability (35%) | 32 leads, four outcomes, callback validation, append-only history, duplicate protection and restart tests in [backend tests](backend/tests). Live DynamoDB persistence verified. | Unsaved drafts are memory-only. |
+| Product judgement (25%) | Ranked reasons, search, filters, read-only exclusions, IST and Save & Next Lead. [Edge workflow](frontend/tests/workflow.cjs) and live smoke tests. | Single operator, no telephony. |
+| Engineering and security (20%) | Versioned transactions, protected API, origin and session checks. [Lambda adapter tests](backend/tests/test_lambda.py) and seven live anonymous 401 responses. | Shared PIN and a global throttle can affect availability. |
+| AI integration (10%) | [AI tests](backend/tests/test_ai.py) plus real generation, manual correction, persisted edits and failure fallback in Phase 5. | Free-text redaction and date interpretation are conservative. Never enter personal data. |
+| Clarity and ownership (10%) | [Specification](SPEC.md), [test evidence](PLAN.md), diagrams, deployment and decisions here. | Assessment prototype. No production load or security certification. |
 
-Use Python 3.12 x64, npm, and SAM CLI (tested with 1.175.0). Run in the repository root after the Python setup above.
+## AWS operations
+
+The running `finequs-call-assist` stack is in `ap-south-1`. **Do not run first-create commands against the live stack.** For a fresh authorized deployment, use an existing private Mumbai bucket, AWS CLI profile `finequs-deployer`, AWS SAM CLI and the [scoped deployment policy template](deployment-policy.json) with account and bucket placeholders replaced. The helper creates named resources and requires the SAM transform permission.
 
 ```powershell
-npm.cmd --prefix frontend ci
 npm.cmd --prefix frontend run build
 .\.venv\Scripts\python.exe scripts/package_lambda.py
-$env:SAM_CLI_TELEMETRY = '0'
 sam.cmd validate --lint --template-file template.yaml --region ap-south-1
 sam.cmd build --template-file template.yaml --region ap-south-1
-```
-
-Docker was unavailable. The packager installs pinned binary Linux x86-64 wheels targeting Python 3.12 on Amazon Linux 2023, checks ELF architecture, archive integrity and uncompressed size, then includes backend modules and the Vite build. SAM uses the prebuilt `.aws-sam/release.zip` via SkipBuild. Rebuild the ZIP after source changes. A local Windows virtual environment contains incompatible native modules. [AWS Python packaging guidance](https://docs.aws.amazon.com/lambda/latest/dg/python-package.html)
-
-### First deployment after approval
-
-The stack name is `finequs-call-assist`. Use an existing private S3 artifact bucket in `ap-south-1` with standard S3 encryption. The helper selects `finequs-deployer` and `ap-south-1` explicitly. Confirm the account before deploying. The commands below upload the ZIP, submit the SAM template through CloudFormation, wait for creation and seed missing fictional leads. They require AWS authorization.
-
-```powershell
 aws sts get-caller-identity --profile finequs-deployer --region ap-south-1
-$artifactBucket = Read-Host 'Private artifact bucket in ap-south-1'
-.\.venv\Scripts\python.exe -m scripts.deploy --bucket $artifactBucket --mode mock
+$bucket = Read-Host 'Existing private artifact bucket'
+.\.venv\Scripts\python.exe -m scripts.deploy --bucket $bucket --mode real --model gemini-3.1-flash-lite
 ```
 
-For real Gemini, replace the last command with `.\.venv\Scripts\python.exe -m scripts.deploy --bucket $artifactBucket --mode real --model gemini-3.6-flash`. Choose one mode before creation. The helper prompts privately for a 6–128 digit PIN and, in real mode, a Gemini key. It generates a random session secret. CloudFormation NoEcho parameters populate Lambda environment variables. Restrict access to function configuration because privileged readers can retrieve those values. Secrets stay out of Git, command arguments, output URLs and deployment files.
+The packager selects Linux x86-64 Python 3.12 wheels and bundles the UI. The helper prompts privately, generates a session secret, uploads a SHA-256-addressed ZIP, creates the stack and seeds missing records. Use `--reuse-upload` only for an existing matching ZIP. Resume interrupted seeding with `.\.venv\Scripts\python.exe -m scripts.deploy --seed-only`.
 
-The helper creates a new stack only. If creation succeeded and seeding was interrupted, resume with `.\.venv\Scripts\python.exe -m scripts.deploy --seed-only`. DynamoDB tables are retained on stack deletion and replacement. Check for retained names before recreating a failed stack.
+For key rotation, use CloudFormation's previous template, change only `GeminiApiKey` and `GeminiModel` and retain other parameter values. Scope UpdateStack to the stack ARN and UpdateFunctionConfiguration to its Lambda. Restrict configuration access because privileged users can read Lambda environment variables despite CloudFormation NoEcho. The runtime role is scoped to the two tables and application logs.
 
-### Permissions and post-deployment checks
+**Costs and cleanup.** Lambda execution, DynamoDB requests and storage, CloudWatch logs (14-day retention), S3 artifacts, data transfer and Gemini usage can incur charges. After approval, an authorized administrator can delete the stack. Verify removal of the URL, Lambda, log group and role. Both tables are retained. Separately approve disposal of `finequs-call-assist-leads` and `finequs-call-assist-calls` and remove only the release ZIP and its versions from the application prefix. Preserve unrelated bucket contents. Revoke demo access and unused permissions.
 
-[deployment-policy.json](deployment-policy.json) is a scoped first-create and seeding policy for the deployment principal. Replace ACCOUNT_ID and BUCKET_NAME before use. It assumes the default stack name, no separate CloudFormation service role and no customer-managed KMS key. It covers stack creation and polling, object upload/read under the stack prefix, the named Lambda and URL permissions, the named role and Lambda-only PassRole, the two DynamoDB tables, and the log group with 14-day retention. Some read and cleanup actions support resource stabilization and rollback. Seed-only data permissions are Scan on leads and PutItem on both tables. Remove those grants after seeding if reseeding is unnecessary. The policy has not been verified against account boundaries or organization policies.
+## Ownership and next steps
 
-The runtime role only reads/writes the two application tables and writes log streams. DynamoDB transactions use underlying item permissions. The public URL serves login and static files. Both public invocation grants are URL-scoped. Application API access requires the signed cookie, and Lambda validates POST Origin against the platform-provided Function URL domain. [DynamoDB transaction permissions](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis-iam.html) · [Lambda URL permissions](https://docs.aws.amazon.com/lambda/latest/dg/urls-auth.html)
+The small dataset makes full lead reads and per-lead history reads for KPIs easy to verify. For production, measure query costs, index upcoming work, aggregate counters, add individual identities and audit trails, protect drafts, improve abuse controls and review data retention and provider consent.
 
-After approval and deployment, open the printed HTTPS URL. Check anonymous queue rejection, login, 32 leads, overdue ranking, a saved manual call after reload, opt-out exclusion, AI mode and logout. Live AWS checks remain pending.
-
-## Known limitations
-
-KPI calculation reads all lead histories and is intended for this small dataset. One login replaces the previous session. AWS behavior remains unverified. The product scope is one telecaller and synthetic loan leads. Actual telephony, loan processing, signup, multi-user roles and additional analytics are outside scope.
-
-## AI assistance disclosure
-
-ChatGPT and Codex assisted with the harness, implementation, prompts, SDK integration, browser verification, tests, packaging, infrastructure and documentation. CodeRabbit reviewed the pre-infrastructure application snapshot. Its major finding concerned login availability. The global cap of 30 failures in 15 minutes can temporarily prevent valid logins across clients. Seven minor findings and six unverified observations are recorded in [PLAN.md](PLAN.md).
-
-## Project documents
-
-- [AGENTS.md](AGENTS.md) — permanent engineering and verification rules.
-- [SPEC.md](SPEC.md) — product requirements, data model, APIs, ranking and acceptance criteria.
-- [PLAN.md](PLAN.md) — phase checklist, verification evidence and outstanding decisions.
+ChatGPT and Codex assisted with planning, implementation, prompt design, testing, deployment and documentation. CodeRabbit reviewed a pre-infrastructure snapshot and identified a global login availability risk. [PLAN.md](PLAN.md) records the review scope, remaining findings and checks performed. The live app uses Gemini only for optional note analysis.
