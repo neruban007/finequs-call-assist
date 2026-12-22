@@ -29,35 +29,13 @@ An unscheduled contact in the last four hours moves to the last group to avoid i
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  Browser["React dashboard"] -->|HTTPS| URL["Lambda Function URL"]
-  URL --> App["Python 3.12 Lambda / Mangum / FastAPI"]
-  App --> UI["Vite assets in Lambda ZIP"]
-  App --> Logic["Auth, ranking and call service"]
-  Logic --> Leads[("DynamoDB leads")]
-  Logic --> Calls[("DynamoDB call logs")]
-  App -->|Optional analysis| AI["Google Gemini"]
-  App --> Logs["CloudWatch Logs"]
-```
+![The React dashboard connects to FastAPI on AWS Lambda over HTTPS. Lambda serves the frontend, stores leads and call logs in DynamoDB, sends optional analysis to Gemini and logs to CloudWatch.](docs/architecture.svg)
 
 React, TypeScript, Tailwind CSS, shadcn/ui and Lucide keep the queue and editor on one screen. One HTTPS origin simplifies cookie and origin checks. FastAPI and Pydantic validate requests and suggestions. Mangum runs the same app in Lambda. Boto3 uses two on-demand DynamoDB tables for persistence across invocations. SQLite implements the same storage contract for offline development. AWS SAM defines the deployment in [template.yaml](template.yaml).
 
 ### From rough notes to saved history
 
-```mermaid
-flowchart TD
-  D["Outcome and rough notes"] --> M["Manual form"]
-  D -->|Generate| G["Server redaction and Gemini request"]
-  G -->|Valid structured response| P["Editable preview"]
-  G -->|Error or timeout| M
-  P -->|Accept reviewed values| M
-  P -->|Discard| M
-  M -->|Save with operation ID and version| C{"Eligible and current?"}
-  C -->|Yes| T["Atomically append log and update lead"]
-  T --> R["Refresh queue, KPIs and history"]
-  C -->|Conflict| F["Preserve draft and resolve conflict"]
-```
+![Telecallers can enter notes manually or review Gemini suggestions. AI failure preserves the notes. Saving checks eligibility and versions before updating the lead and history together. Conflicts preserve the draft.](docs/call-flow.svg)
 
 - **AI boundaries.** The deployed model is `gemini-3.1-flash-lite`. The backend sends the outcome, minimized notes and current IST time. [The prompt](backend/ai.py) treats notes as data and forbids credit decisions. Pydantic checks a one-line summary, hot/warm/cold/unknown interest, next action and nullable follow-up. A date and specific time must be supported by the notes. Vague requests like *call later* leave the schedule empty.
 - **Human control.** A valid schema cannot prove the summary is true. Analysis never writes to storage. A user must accept suggestions and save the call. The provider gets one attempt with a 10-second HTTP timeout. A failure leaves manual fields and notes available. Real mode never silently switches to mock.
