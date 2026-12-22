@@ -94,6 +94,9 @@ Phase 5 gate passed for live HTTPS (A11), reviewed suggestions (A7) and manual f
 - [x] Document the live workflow, local setup, environment, seeding, AWS operations, cleanup and failure handling.
 - [x] Add architecture and dataflow diagrams, ranking rationale, evaluation traceability, trade-offs and assistance disclosure.
 - [x] Prepare a private submission email, walkthrough and checklist outside Git. No email sent.
+- [x] Publish [main](https://github.com/neruban007/finequs-call-assist/tree/main) with the original history intact. Verified the remote default branch and release commit `3df2ae5`, public repository access and a byte-for-byte README match. Checked 20 internal document links.
+
+Phase 6 gate passed for A12. The live and local checks below cover A1-A11 together with the preceding phase evidence. Video recording and submission are applicant actions.
 
 ### Final checks on 22 December 2026
 
