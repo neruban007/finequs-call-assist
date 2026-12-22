@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="336" viewBox="0 0 900 336">
+<rect width="900" height="336" fill="#f8fafc" rx="16"/>
+<g font-family="Arial, sans-serif" text-anchor="middle">
+<rect x="26" y="24" width="204" height="70" rx="10" fill="#ffffff" stroke="#bccad9"/>
+<text x="128" y="53" font-size="18" font-weight="bold" fill="#132b45">React dashboard</text>
+<text x="128" y="76" font-size="15" fill="#354d68">Telecaller browser</text>
+<rect x="307" y="24" width="286" height="70" rx="10" fill="#e9efff" stroke="#9cb3eb"/>
+<text x="450" y="53" font-size="18" font-weight="bold" fill="#132b45">Lambda Function URL</text>
+<text x="450" y="76" font-size="15" fill="#354d68">HTTPS for the UI and API</text>
+<rect x="669" y="24" width="206" height="70" rx="10" fill="#ffffff" stroke="#bccad9"/>
+<text x="772" y="53" font-size="18" font-weight="bold" fill="#132b45">CloudWatch</text>
+<text x="772" y="76" font-size="15" fill="#354d68">Application logs</text>
+<path d="M230 59H307 M450 94V131 M590 166H772V94 M310 166H128V242 M450 201V242 M590 166H772V242" fill="none" stroke="#59738d" stroke-width="2"/>
+<path transform="translate(307 59) rotate(-90)" d="M0 0L-5 -9H5Z" fill="#59738d"/>
+<path transform="translate(450 131) rotate(0)" d="M0 0L-5 -9H5Z" fill="#59738d"/>
+<path transform="translate(772 94) rotate(180)" d="M0 0L-5 -9H5Z" fill="#59738d"/>
+<path transform="translate(128 242) rotate(0)" d="M0 0L-5 -9H5Z" fill="#59738d"/>
+<path transform="translate(450 242) rotate(0)" d="M0 0L-5 -9H5Z" fill="#59738d"/>
+<path transform="translate(772 242) rotate(0)" d="M0 0L-5 -9H5Z" fill="#59738d"/>
+<rect x="310" y="131" width="280" height="70" rx="10" fill="#e9efff" stroke="#9cb3eb"/>
+<text x="450" y="160" font-size="18" font-weight="bold" fill="#132b45">AWS Lambda</text>
+<text x="450" y="183" font-size="15" fill="#354d68">Python 3.12 &#183; Mangum &#183; FastAPI</text>
+<rect x="25" y="242" width="206" height="70" rx="10" fill="#ffffff" stroke="#bccad9"/>
+<text x="128" y="271" font-size="18" font-weight="bold" fill="#132b45">Vite assets</text>
+<text x="128" y="294" font-size="15" fill="#354d68">Bundled frontend</text>
+<rect x="310" y="242" width="280" height="70" rx="10" fill="#dcf7ef" stroke="#88cebb"/>
+<text x="450" y="271" font-size="18" font-weight="bold" fill="#132b45">DynamoDB</text>
+<text x="450" y="294" font-size="15" fill="#354d68">Leads and call logs</text>
+<rect x="669" y="242" width="206" height="70" rx="10" fill="#f3edff" stroke="#c5afe9"/>
+<text x="772" y="271" font-size="18" font-weight="bold" fill="#132b45">Google Gemini</text>
+<text x="772" y="294" font-size="15" fill="#354d68">Optional analysis</text>
+
+</g></svg>
