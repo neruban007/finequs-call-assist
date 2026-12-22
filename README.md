@@ -148,7 +148,7 @@ KPI calculation reads all lead histories and is intended for this small dataset.
 
 ## AI assistance disclosure
 
-ChatGPT and Codex assisted with the harness, implementation, prompts, SDK integration, browser verification, tests, packaging, infrastructure and documentation. CodeRabbit CLI authenticated in Phase 4 and started reviewing a temporary application snapshot. Its results were pending at the release cutoff.
+ChatGPT and Codex assisted with the harness, implementation, prompts, SDK integration, browser verification, tests, packaging, infrastructure and documentation. CodeRabbit reviewed the pre-infrastructure application snapshot. Its major finding concerned login availability. The global cap of 30 failures in 15 minutes can temporarily prevent valid logins across clients. Seven minor findings and six unverified observations are recorded in [PLAN.md](PLAN.md).
 
 ## Project documents
 
