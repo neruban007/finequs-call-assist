@@ -1,0 +1,126 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Finequs Call Assist single-origin assessment stack
+Parameters:
+  AppPin:
+    Type: String
+    NoEcho: true
+    AllowedPattern: '[0-9]{6,128}'
+  SessionSecret:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    MaxLength: 128
+  GeminiApiKey:
+    Type: String
+    NoEcho: true
+    MaxLength: 256
+  AiMode:
+    Type: String
+    AllowedValues: [real, mock]
+  GeminiModel:
+    Type: String
+    Default: gemini-3.6-flash
+Resources:
+  Leads:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub '${AWS::StackName}-leads'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: lead_id, AttributeType: S}
+      KeySchema:
+        - {AttributeName: lead_id, KeyType: HASH}
+  Calls:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub '${AWS::StackName}-calls'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: lead_id, AttributeType: S}
+        - {AttributeName: call_id, AttributeType: S}
+      KeySchema:
+        - {AttributeName: lead_id, KeyType: HASH}
+        - {AttributeName: call_id, KeyType: RANGE}
+  AppLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}'
+      RetentionInDays: 14
+  RuntimeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub '${AWS::StackName}-runtime'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: StoreAndLog
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:Scan, dynamodb:PutItem]
+                Resource: !GetAtt Leads.Arn
+              - Effect: Allow
+                Action: [dynamodb:Query, dynamodb:PutItem]
+                Resource: !GetAtt Calls.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt AppLogs.Arn
+  App:
+    Type: AWS::Serverless::Function
+    Metadata:
+      SkipBuild: true
+    Properties:
+      FunctionName: !Ref AWS::StackName
+      Runtime: python3.12
+      Handler: backend.main.handler
+      Architectures: [x86_64]
+      MemorySize: 768
+      Timeout: 30
+      CodeUri: .aws-sam/release.zip
+      Role: !GetAtt RuntimeRole.Arn
+      Environment:
+        Variables:
+          STORAGE: dynamodb
+          LEADS_TABLE: !Ref Leads
+          CALL_LOGS_TABLE: !Ref Calls
+          APP_PIN: !Ref AppPin
+          SESSION_SECRET: !Ref SessionSecret
+          GEMINI_API_KEY: !Ref GeminiApiKey
+          GEMINI_MODEL: !Ref GeminiModel
+          AI_MODE: !Ref AiMode
+  Endpoint:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt App.Arn
+      AuthType: NONE
+  UrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref App
+      Principal: '*'
+      Action: lambda:InvokeFunctionUrl
+      FunctionUrlAuthType: NONE
+  InvokeViaUrl:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref App
+      Principal: '*'
+      Action: lambda:InvokeFunction
+      InvokedViaFunctionUrl: true
+Outputs:
+  ApplicationUrl:
+    Value: !GetAtt Endpoint.FunctionUrl
+  LeadsTable:
+    Value: !Ref Leads
+  CallsTable:
+    Value: !Ref Calls
