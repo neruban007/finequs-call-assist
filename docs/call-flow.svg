@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="468" viewBox="0 0 900 468">
+<rect width="900" height="468" fill="#f8fafc" rx="16"/>
+<g font-family="Arial, sans-serif" text-anchor="middle">
+<rect x="300" y="20" width="300" height="70" rx="10" fill="#e9efff" stroke="#9cb3eb"/>
+<text x="450" y="49" font-size="18" font-weight="bold" fill="#132b45">Call outcome and notes</text>
+<text x="450" y="72" font-size="15" fill="#354d68">Entered by the telecaller</text>
+<path d="M450 90V110H166V132 M450 110H614V132 M166 202V248H450V266 M614 202V266 M722 301H760V378 M450 336V355H230V378" fill="none" stroke="#59738d" stroke-width="2"/>
+<path transform="translate(166 132) rotate(0)" d="M0 0L-5 -9H5Z" fill="#59738d"/>
+<path transform="translate(614 132) rotate(0)" d="M0 0L-5 -9H5Z" fill="#59738d"/>
+<path transform="translate(450 266) rotate(0)" d="M0 0L-5 -9H5Z" fill="#59738d"/>
+<path transform="translate(614 266) rotate(0)" d="M0 0L-5 -9H5Z" fill="#59738d"/>
+<path transform="translate(760 378) rotate(0)" d="M0 0L-5 -9H5Z" fill="#59738d"/>
+<path transform="translate(230 378) rotate(0)" d="M0 0L-5 -9H5Z" fill="#59738d"/>
+<rect x="33" y="132" width="266" height="70" rx="10" fill="#ffffff" stroke="#bccad9"/>
+<text x="166" y="161" font-size="18" font-weight="bold" fill="#132b45">Manual entry</text>
+<text x="166" y="184" font-size="15" fill="#354d68">Keep the original notes</text>
+<rect x="399" y="132" width="430" height="70" rx="10" fill="#f3edff" stroke="#c5afe9"/>
+<text x="614" y="161" font-size="18" font-weight="bold" fill="#132b45">Optional Gemini review</text>
+<text x="614" y="184" font-size="15" fill="#354d68">Redact notes, validate output, edit or discard</text>
+<path d="M399 167H299" fill="none" stroke="#59738d" stroke-width="2"/>
+<path transform="translate(299 167) rotate(90)" d="M0 0L-5 -9H5Z" fill="#59738d"/>
+<text x="349" y="151" font-size="14" fill="#354d68">AI failure</text><rect x="298" y="266" width="424" height="70" rx="10" fill="#e9efff" stroke="#9cb3eb"/>
+<text x="510" y="295" font-size="18" font-weight="bold" fill="#132b45">Caller confirms and saves</text>
+<text x="510" y="318" font-size="15" fill="#354d68">Check eligibility, operation ID and lead version</text>
+<rect x="28" y="378" width="404" height="70" rx="10" fill="#dcf7ef" stroke="#88cebb"/>
+<text x="230" y="407" font-size="18" font-weight="bold" fill="#132b45">Valid &#183; Save in one transaction</text>
+<text x="230" y="430" font-size="15" fill="#354d68">Update lead and history, then refresh queue</text>
+<rect x="620" y="378" width="260" height="70" rx="10" fill="#fff2dd" stroke="#e7bf7b"/>
+<text x="750" y="407" font-size="18" font-weight="bold" fill="#132b45">Conflict &#183; Keep draft</text>
+<text x="750" y="430" font-size="15" fill="#354d68">Resolve before retrying</text>
+
+</g></svg>
