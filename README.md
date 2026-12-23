@@ -1,6 +1,6 @@
 # Finequs Call Assist
 
-[Live demo](https://svzhzdt7dj4rhgwtic5cc5vcbm0yycve.lambda-url.ap-south-1.on.aws/) | [GitHub](https://github.com/neruban007/finequs-call-assist) | [Verification log](PLAN.md) | [API and specification](SPEC.md)
+[Live demo](https://svzhzdt7dj4rhgwtic5cc5vcbm0yycve.lambda-url.ap-south-1.on.aws/) | [GitHub](https://github.com/neruban007/finequs-call-assist) | [Verification log](PLAN.md) | [API and specification](SPEC.md) | [Architecture PDF](docs/Finequs-Architecture.pdf)
 
 A single-screen loan lead queue for one telecaller. Missed callbacks and scattered notes make it hard to decide who to call next. Call Assist puts overdue commitments first, explains each priority and keeps the last conversation beside the call form.
 
@@ -28,6 +28,10 @@ A single-screen loan lead queue for one telecaller. Missed callbacks and scatter
 An unscheduled contact in the last four hours moves to the last group to avoid immediate repeats. It stays eligible if the queue is short. Ties use due time, oldest contact (never contacted first), then lead ID. Loan size, identity and Gemini output never directly determine rank. Times are stored in UTC. Dates, callback entry and daily KPIs use IST. Due today excludes already overdue callbacks.
 
 ## Architecture
+
+**[View the full architecture and data flow (PDF, 12 pages)](docs/Finequs-Architecture.pdf)** — engineering handover dated 22 December 2026, documenting the implementation at commit `8bf4b48`.
+
+The document covers the AWS deployment topology, authentication and session lifecycle, lead ranking, dashboard data flow, Gemini integration, atomic saves and retries, DynamoDB data model, API contracts, operational boundaries and a worked callback example.
 
 ![The React dashboard connects to FastAPI on AWS Lambda over HTTPS. Lambda serves the frontend, stores leads and call logs in DynamoDB, sends optional analysis to Gemini and logs to CloudWatch.](docs/architecture.svg)
 
